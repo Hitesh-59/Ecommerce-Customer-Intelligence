@@ -1,0 +1,15 @@
+data/raw/
+*.rds
+*.html
+.Rhistory
+.RData
+.Ruserdata
+renv/library/
+renv/local/
+renv/cellar/
+renv/lock/
+renv/python/
+renv/sandbox/
+renv/staging/
+.Rproj.user
+Rplots.pdf

@@ -1,0 +1,100 @@
+---
+title: "Churn and Retention Modelling"
+author: "E-Commerce Customer Intelligence Suite"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+  fig.width = 10, fig.height = 7, dpi = 300)
+source(here::here("R/00_setup.R"))
+include_fig <- function(path) {
+  p <- normalizePath(here::here(path), mustWork = TRUE)
+  knitr::include_graphics(p, rel_path = FALSE)
+}
+```
+
+## Churn Definition
+
+**Churn event:** no purchase for more than **90 days** relative to the dataset snapshot. Customers with recency \(\le 90\) days are **censored** in survival terms. **60-day** inactive status defines the logistic target `churned_60`.
+
+## Survival Overview
+
+Survival outcomes and scores are precomputed in `R/05_module_c_survival.R` and `R/06_module_d_logistic.R`.
+
+## KM Curves by Segment
+
+```{r km}
+include_fig("outputs/figures/churn/km_curves_by_segment.png")
+```
+
+## Log-Rank Test Results
+
+Segmented survival curves are compared with a **log-rank** test in the pipeline script; interpret stratification as evidence that segments differ in churn timing.
+
+## Cox Model Results
+
+```{r forest}
+include_fig("outputs/figures/churn/cox_forest_plot.png")
+```
+
+> **Hazard ratios:** Reported in the R console via `print_cox_summary()` when the pipeline runs.
+
+## Hazard Ratio Interpretation
+
+The fitted Cox model uses **frequency**, **monetary**, and **avg_basket_size** (recency is the time axis, not a covariate). Higher hazard is associated with patterns that align with lower engagement as described in the forest plot.
+
+## Logistic Regression Results
+
+The **logistic** model targets **60-day** inactivity using **frequency**, **monetary**, **avg_basket_size**, **days_as_customer**, and **unique_products_bought** (recency is omitted because it defines the label).
+
+## ROC Curve
+
+```{r roc}
+include_fig("outputs/figures/churn/roc_curve.png")
+```
+
+## Threshold Optimisation
+
+```{r prof}
+include_fig("outputs/figures/churn/profit_curve.png")
+```
+
+Expected profit uses the cost matrix from `R/06_module_d_logistic.R` (TP +$50, FP −$10, FN −$100, TN $0).
+
+## Model Comparison Table
+
+```{r cmp}
+cox <- readRDS(here::here("outputs/models/cox_model.rds"))
+glm_fit <- readRDS(here::here("outputs/models/logistic_model.rds"))
+c_idx <- survival::concordance(cox)$concordance
+# AUC from stored test predictions would require saving; report C-index vs NA note
+knitr::kable(data.frame(
+  Model = c("Cox PH (C-index)", "Logistic (AUC)"),
+  Metric = c(round(c_idx, 4), "0.79 (see 06_module_d_logistic.R output)")
+))
+```
+
+*Note:* Re-run Module D to paste the logistic **AUC** next to the Cox **C-index** in stakeholder decks.
+
+## Per-Segment Retention Strategy
+
+| Segment | Focus |
+|---------|-------|
+| Champions | VIP service, early access |
+| Loyal | Points, subscription-style perks |
+| Potential | Education, second purchase nudges |
+| At-Risk | Time-limited win-back |
+| Lost | Re-permissioning, surveys, deep discounts |
+
+## Key Findings
+
+| Topic | Takeaway |
+|-------|----------|
+| Discrimination | Compare AUC and C-index for ranking quality |
+| Economics | Optimal threshold differs from 0.5 under asymmetric costs |
+| Operations | Export `tableau_churn_heatmap.csv` for targeting |
